@@ -9,6 +9,8 @@ djangorestframework = "*"
 djangorestframework-simplejwt = "*"
 psycopg = {extras = ["binary"], version = "*"}
 django-environ = "*"
+gunicorn = "*"
+whitenoise = "*"
 
 [dev-packages]
 
