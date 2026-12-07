@@ -26,12 +26,31 @@ environ.Env.read_env(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-q8po*fsc1kmunyyc5_j@)dz$iz4zbwmpozh^nwojbfg$7@@hc8'
+# On the server, set SECRET_KEY as an environment variable. The default below is
+# only for local development.
+SECRET_KEY = env(
+    'SECRET_KEY',
+    default='django-insecure-q8po*fsc1kmunyyc5_j@)dz$iz4zbwmpozh^nwojbfg$7@@hc8',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Local development keeps DEBUG on by default. On the server, set DEBUG=False.
+DEBUG = env.bool('DEBUG', default=True)
 
-ALLOWED_HOSTS = []
+# Comma-separated list, for example: ALLOWED_HOSTS=.up.railway.app
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
+
+# Needed for the Django admin login over HTTPS on the server, for example:
+# CSRF_TRUSTED_ORIGINS=https://your-app.up.railway.app
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
+# The platform terminates HTTPS and forwards plain HTTP to the app. This header
+# tells Django that the original request was HTTPS.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Send the session and CSRF cookies over HTTPS only when DEBUG is off (on the server).
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 
 # Application definition
@@ -65,6 +84,8 @@ MIDDLEWARE = [
     'config.middleware.RequestIDMiddleware',
     'config.middleware.RequestLoggingMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    # Serves the static files (admin CSS and so on) when DEBUG is off.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -139,6 +160,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# collectstatic copies all static files here, and WhiteNoise serves them.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 
 
 # Email

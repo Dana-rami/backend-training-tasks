@@ -167,6 +167,32 @@ curl http://127.0.0.1:8000/api/employees/ -H "Authorization: Bearer <access toke
 
 On Windows PowerShell use `curl.exe` (plain `curl` is an alias for another command) or Postman, because PowerShell handles the JSON quotes differently.
 
+## Phase 10 – Deployment (Railway)
+
+The app runs on [Railway](https://railway.com) with a PostgreSQL database from Railway.
+
+**Settings from environment variables.** `config/settings.py` now reads these, with safe defaults for local development:
+
+| Variable | Local default | On the server |
+|---|---|---|
+| `SECRET_KEY` | a development key | a long random secret |
+| `DEBUG` | `True` | `False` |
+| `ALLOWED_HOSTS` | empty | `.up.railway.app` (or your domain) |
+| `CSRF_TRUSTED_ORIGINS` | empty | `https://<your-app>.up.railway.app` |
+| `DATABASE_URL` | from `.env` | provided by the Railway PostgreSQL service |
+
+**Static files.** WhiteNoise serves the static files (for the Django admin) and `collectstatic` collects them into `staticfiles/`.
+
+**Start command.** The `Procfile` collects static files, applies migrations, and starts the app with gunicorn (`gunicorn config.wsgi`) on the port Railway gives in `$PORT`.
+
+**Deploy steps**
+
+1. Push the repository to GitHub.
+2. In Railway, create a project from the GitHub repository and add a PostgreSQL service.
+3. In the app service variables, set `DATABASE_URL` (reference the PostgreSQL service), `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`.
+4. Generate a public domain for the service. Railway builds and starts the app.
+5. Create the first admin with `createsuperuser`, run against the Railway database.
+
 ## Project Structure
 
 ```
