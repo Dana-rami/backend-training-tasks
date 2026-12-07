@@ -193,6 +193,33 @@ The app runs on [Railway](https://railway.com) with a PostgreSQL database from R
 4. Generate a public domain for the service. Railway builds and starts the app.
 5. Create the first admin with `createsuperuser`, run against the Railway database.
 
+## Phase 11 – Docker
+
+The app can be built and run as a Docker container.
+
+**Files**
+
+- `Dockerfile` – builds the image from `python:3.12.10-slim`, installs the dependencies from `Pipfile.lock`, collects static files, and starts the app.
+- `.dockerignore` – keeps `.env`, `.git`, the local SQLite file and other unneeded files out of the image.
+
+**How it works.** The image installs the packages with Pipenv (`pipenv install --system`), runs `collectstatic` at build time, and on start it applies migrations and runs gunicorn on `$PORT` (default `8000`). Secrets are never baked into the image: `SECRET_KEY`, `DATABASE_URL` and the other settings are passed as environment variables when the container starts.
+
+**Build and run locally**
+
+```bash
+docker build -t backend-training-tasks .
+
+docker run --rm -p 8000:8000 \
+  -e SECRET_KEY=change-me \
+  -e DEBUG=True \
+  -e DATABASE_URL=postgres://USER:PASSWORD@host.docker.internal:5432/DBNAME \
+  backend-training-tasks
+```
+
+The app is then available at <http://127.0.0.1:8000/admin/>. `host.docker.internal` lets the container reach a PostgreSQL server running on the host machine.
+
+**On Railway.** If a `Dockerfile` is in the repository, Railway builds the image from it instead of using the `Procfile`. The same environment variables from Phase 10 are used.
+
 ## Project Structure
 
 ```
