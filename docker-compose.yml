@@ -1,0 +1,35 @@
+# Runs the app together with its own PostgreSQL database, with one command:
+#   docker compose up --build
+# For local development only (DEBUG is on and the passwords are simple).
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: backend_training
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d backend_training"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # "db" is the name of the service above: containers reach each other by name.
+      DATABASE_URL: postgres://postgres:postgres@db:5432/backend_training
+      SECRET_KEY: ${SECRET_KEY:-compose-only-development-key}
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
