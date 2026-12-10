@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
     'company',
     'accounts',
 ]
@@ -76,6 +77,29 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # Lets list endpoints use ?search=... and ?ordering=... (each view says which
+    # fields are allowed with search_fields and ordering_fields).
+    'DEFAULT_FILTER_BACKENDS': [
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ],
+    # Pages only when the client sends ?page= or ?page_size=, so the existing
+    # responses (a plain list) do not change. See config/pagination.py.
+    'DEFAULT_PAGINATION_CLASS': 'config.pagination.OptionalPageNumberPagination',
+    # Builds the OpenAPI schema used by the Swagger page (/api/docs/).
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Company API',
+    'DESCRIPTION': (
+        'Departments and employees, with JWT login and role based permissions. '
+        'Log in at /api/auth/login/, then use the Authorize button and paste the '
+        'access token.'
+    ),
+    'VERSION': '1.0.0',
+    # The schema itself is served at /api/schema/, so it is not repeated inside it.
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 MIDDLEWARE = [
