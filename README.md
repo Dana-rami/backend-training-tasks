@@ -220,6 +220,63 @@ The app is then available at <http://127.0.0.1:8000/admin/>. `host.docker.intern
 
 **On Railway.** If a `Dockerfile` is in the repository, Railway builds the image from it instead of using the `Procfile`. The same environment variables from Phase 10 are used.
 
+## Phase 12 – Quality Improvements
+
+Extra work on top of the required phases: automated tests, a CI pipeline, API documentation, search and pagination, a health check, and Docker Compose.
+
+**New dependency.** The API documentation uses `drf-spectacular` (add it with `pipenv install drf-spectacular`).
+
+### Automated tests
+
+```bash
+pipenv run python manage.py test
+```
+
+88 tests cover registration and login (JWT), departments and employees (create, read, update, delete), the role and department permissions, the `?department=` filter, the request ID middleware and its log line, the health check, search, ordering and pagination. They run on the database from `DATABASE_URL`, so use PostgreSQL to test the same database type as production.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
+
+1. Starts a PostgreSQL 16 service.
+2. Installs the dependencies from `Pipfile.lock`.
+3. Runs `manage.py check`, checks that no migration is missing, and checks that the API schema builds without warnings.
+4. Runs the tests.
+5. Builds the Docker image, starts it, and checks that the admin login page answers.
+
+### API documentation
+
+Swagger UI is at `/api/docs/` and the OpenAPI schema is at `/api/schema/`. To try the protected endpoints: log in at `/api/auth/login/`, click **Authorize** and paste the `access` token.
+
+### Search, ordering and pagination
+
+List endpoints (`/api/departments/` and `/api/employees/`) accept these query parameters:
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `search` | `/api/employees/?search=sara` | Case-insensitive search. Employees: name, email, department name. Departments: name. |
+| `ordering` | `/api/employees/?ordering=-name` | Sort by `id`, `name`, `created_at` (and `email` for employees). A leading `-` sorts descending. |
+| `page`, `page_size` | `/api/employees/?page=2&page_size=5` | Turn pagination on. Default page size 10, maximum 100. |
+
+Pagination is opt-in: without `page` or `page_size` the response is the same plain list as before. With it, the response is `{"count", "next", "previous", "results"}`. Search, ordering, the `?department=` filter and the permissions all work together: a normal employee still only sees their own department.
+
+### Health check
+
+`GET /health/` needs no login. It returns `{"status": "ok", "database": "ok"}` when the app can reach the database, and status 503 when it cannot. To use it as a Railway health check, set the path to `/health/` and add `healthcheck.railway.app` to `ALLOWED_HOSTS`.
+
+### Docker Compose
+
+`docker-compose.yml` starts the app and its own PostgreSQL database for local development:
+
+```bash
+docker compose up --build
+
+# In another terminal, create the first admin
+docker compose exec web python manage.py createsuperuser
+```
+
+The app is at <http://127.0.0.1:8000/admin/> and the API docs are at <http://127.0.0.1:8000/api/docs/>. The database data is kept in a Docker volume; `docker compose down -v` deletes it.
+
 ## Project Structure
 
 ```
@@ -227,7 +284,11 @@ backend-training-tasks/
 ├── config/         # Project settings, URL configuration and middleware
 ├── company/        # Company app (models, serializers, views, URLs, permissions)
 ├── accounts/       # Accounts app (custom user model, registration and JWT auth URLs)
+├── .github/workflows/ci.yml  # Continuous integration (tests and Docker build)
 ├── manage.py
+├── Dockerfile
+├── docker-compose.yml         # App and PostgreSQL for local development
+├── Procfile                   # Start command for Railway
 ├── .env.example    # Template for database settings
 ├── Pipfile
 └── Pipfile.lock
