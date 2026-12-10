@@ -9,7 +9,7 @@ on:
 jobs:
   test:
     name: Tests (Django + PostgreSQL)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     # A real PostgreSQL database, the same type the app uses on Railway.
     services:
@@ -59,7 +59,7 @@ jobs:
 
   docker:
     name: Docker image builds
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: test
 
     steps:
