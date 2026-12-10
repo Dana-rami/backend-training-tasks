@@ -1,0 +1,84 @@
+name: CI
+
+# Runs on every push to main and on every pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Tests (Django + PostgreSQL)
+    runs-on: ubuntu-latest
+
+    # A real PostgreSQL database, the same type the app uses on Railway.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/test_db
+      SECRET_KEY: ci-only-secret-key
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install pipenv
+          pipenv install --system --ignore-pipfile
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Check that no migration is missing
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Check that the API docs (OpenAPI schema) build without warnings
+        run: python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yml
+
+      - name: Run tests
+        run: python manage.py test
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t backend-training-tasks .
+
+      - name: Start the container and check it answers
+        run: |
+          docker run -d --name app -p 8000:8000 \
+            -e SECRET_KEY=ci-only-secret-key \
+            -e DATABASE_URL=sqlite:////tmp/ci.db \
+            -e ALLOWED_HOSTS=localhost \
+            backend-training-tasks
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/admin/login/ || true)
+            if [ "$code" = "200" ]; then echo "App is up"; exit 0; fi
+            sleep 2
+          done
+          docker logs app
+          exit 1
